@@ -51,7 +51,7 @@ def import_recent_draws():
                     added += 1
                     # Check society key against the new draw only (no double-counting)
                     results = check_society_key_against_draw(db, new_draw.id)
-                    if results:
+                    if any(r.get("prize", 0) > 0 for r in results):
                         from services.payment_service import add_to_caixa
                         add_to_caixa(db, 0.26)
                         logger.info(f"  + caixa: added 0.26€ for draw {draw_date} (prize won)")
@@ -104,7 +104,7 @@ def update_draws():
                     )
                     logger.info(f"New draw added for {draw_date}")
                     results = check_society_key_against_draw(db, new_draw.id)
-                    if results:
+                    if any(r.get("prize", 0) > 0 for r in results):
                         from services.payment_service import add_to_caixa
                         add_to_caixa(db, 0.26)
                         logger.info(f"  + caixa: added 0.26€ for draw {draw_date} (prize won)")

@@ -95,3 +95,22 @@ async def api_check_key(
         "draw_numbers": draw_numbers,
         "draw_stars": draw_stars,
     })
+
+
+@router.post("/api/cron/update-draws")
+async def cron_update_draws(request: Request, secret: str = ""):
+    """Protected endpoint for external cron (GitHub Actions / cron-job.org).
+
+    Requires CRON_SECRET env var to be configured and matched via either
+    `X-Cron-Secret` header or `secret` query parameter.
+    """
+    from config import get_settings
+    from services.scheduler import update_draws
+
+    expected = get_settings().CRON_SECRET
+    provided = request.headers.get("x-cron-secret") or secret
+    if not expected or provided != expected:
+        return JSONResponse(content={"error": "Unauthorized"}, status_code=401)
+
+    update_draws()
+    return JSONResponse(content={"status": "ok"})

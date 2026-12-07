@@ -35,3 +35,5 @@ services:
         value: "0"
       - key: SESSION_MAX_AGE
         value: "3600"
+      - key: CRON_SECRET
+        sync: false

@@ -125,6 +125,66 @@ def _parse_pt_prize_breakdown(soup: BeautifulSoup) -> dict:
     return prizes
 
 
+def _fetch_html_via_curl(url: str) -> str | None:
+    """Fallback HTTP fetch using system curl (uses OS TLS stack & browser-like TLS)."""
+    import shutil
+    import subprocess
+
+    curl_bin = shutil.which("curl.exe") or shutil.which("curl")
+    if not curl_bin:
+        return None
+    try:
+        res = subprocess.run(
+            [
+                curl_bin, "-sSL", "--max-time", "15",
+                "-A", SESSION.headers.get("User-Agent", "Mozilla/5.0"),
+                url,
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+        )
+        if res.returncode == 0 and res.stdout:
+            return res.stdout
+    except Exception as e:
+        logger.debug(f"curl fallback failed for {url}: {e}")
+    return None
+
+
+def _fetch_html(url: str, retries: int = 3) -> str | None:
+    """Fetch HTML from URL with retries and curl fallback on SSL/403 errors."""
+    import time
+
+    for attempt in range(1, retries + 1):
+        try:
+            resp = SESSION.get(url, timeout=15)
+            if resp.status_code == 404:
+                logger.debug(f"No page at {url} (404)")
+                return None
+            if resp.status_code == 403 and attempt < retries:
+                logger.debug(f"403 on {url} (attempt {attempt}), retrying...")
+                time.sleep(2 * attempt)
+                continue
+            resp.raise_for_status()
+            return resp.text
+        except requests.HTTPError as e:
+            logger.warning(f"HTTP error fetching {url}: {e}")
+            break
+        except requests.exceptions.SSLError as e:
+            logger.warning(f"SSL error fetching {url}, falling back to curl: {e}")
+            break
+        except Exception as e:
+            if attempt < retries:
+                time.sleep(2 * attempt)
+                continue
+            logger.warning(f"Failed to fetch {url}: {e}")
+            break
+
+    return _fetch_html_via_curl(url)
+
+
 def _scrape_draw_detail(url: str, retries: int = 3) -> dict:
     """Fetch a single draw detail page and return its Portugal prize breakdown.
 
@@ -132,25 +192,11 @@ def _scrape_draw_detail(url: str, retries: int = 3) -> dict:
     403 (rate-limiting / recaptcha challenge) on individual detail pages.
     Returns {} if the breakdown can't be fetched after retries.
     """
-    for attempt in range(1, retries + 1):
-        try:
-            resp = SESSION.get(url, timeout=15)
-            if resp.status_code == 403 and attempt < retries:
-                logger.debug(f"403 on {url} (attempt {attempt}), retrying...")
-                import time
-                time.sleep(2 * attempt)
-                continue
-            resp.raise_for_status()
-            soup = BeautifulSoup(resp.text, "html.parser")
-            return _parse_pt_prize_breakdown(soup)
-        except Exception as e:
-            if attempt < retries:
-                import time
-                time.sleep(2 * attempt)
-                continue
-            logger.warning(f"Failed to fetch draw detail {url}: {e}")
-            return {}
-    return {}
+    html = _fetch_html(url, retries=retries)
+    if not html:
+        return {}
+    soup = BeautifulSoup(html, "html.parser")
+    return _parse_pt_prize_breakdown(soup)
 
 
 def _scrape_results_page(url: str, retries: int = 3) -> list[dict]:
@@ -158,33 +204,11 @@ def _scrape_results_page(url: str, retries: int = 3) -> list[dict]:
     Returns empty list on any error (404, timeout, parse failure, etc.).
     Retries on transient 403s (rate-limiting) with a short backoff.
     """
-    for attempt in range(1, retries + 1):
-        try:
-            resp = SESSION.get(url, timeout=15)
-            if resp.status_code == 403 and attempt < retries:
-                logger.debug(f"403 on {url} (attempt {attempt}), retrying...")
-                import time
-                time.sleep(2 * attempt)
-                continue
-            if resp.status_code == 404:
-                logger.debug(f"No results page at {url} (404)")
-                return []
-            resp.raise_for_status()
-            break
-        except requests.HTTPError as e:
-            logger.warning(f"HTTP error fetching {url}: {e}")
-            return []
-        except Exception as e:
-            if attempt < retries:
-                import time
-                time.sleep(2 * attempt)
-                continue
-            logger.warning(f"Failed to fetch {url}: {e}")
-            return []
-    else:
+    html = _fetch_html(url, retries=retries)
+    if not html:
         return []
 
-    soup = BeautifulSoup(resp.text, "html.parser")
+    soup = BeautifulSoup(html, "html.parser")
     table = soup.find("table")
     if not table:
         logger.warning(f"No results table found at {url}")

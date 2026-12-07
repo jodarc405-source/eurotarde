@@ -1,0 +1,34 @@
+name: Update Euromillions Draws
+
+on:
+  schedule:
+    # Terças e Sextas após o sorteio (~20:00-21:00 UTC)
+    - cron: "30 21 * * 2,5"
+    - cron: "30 22 * * 2,5"
+  workflow_dispatch:
+
+jobs:
+  sync-draws:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Sync draws directly to Neon DB
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY || 'ci-sync-key' }}
+        run: |
+          python -c "from services.scheduler import import_recent_draws; import_recent_draws()"
+
+      - name: Wake Render healthcheck
+        continue-on-error: true
+        run: curl -sSf https://eurotarde.onrender.com/health || true
