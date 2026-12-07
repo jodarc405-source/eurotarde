@@ -88,22 +88,31 @@ async def delete_payment_route(payment_id: int, request: Request, db: Session = 
 
 @router.get("/pagamentos/spend-prizes", response_class=HTMLResponse)
 async def spend_prizes_page(request: Request, db: Session = Depends(get_db)):
-    """Show the 'Gastar Prémios' page with user selection and amounts."""
+    """Show the 'Gastar Prémios' page with 5€-block distribution (1€ per user)."""
     from models.user import User
     from services.payment_service import get_caixa
+    from services.my_keys_service import get_society_prizes_2026
     from config import get_settings
-    
+
     users = db.query(User).filter(User.is_admin == False, User.is_active == True).all()
     caixa = get_caixa(db)
     settings = get_settings()
-    week_value = getattr(settings, 'WEEK_VALUE', 1.0)
-    
+    week_value = float(getattr(settings, 'WEEK_VALUE', 1.0))
+    block_cost = round(len(users) * week_value, 2) if users else 0.0
+    blocks = int(caixa // block_cost) if block_cost > 0 else 0
+    per_user_default = round(blocks * week_value, 2)
+    remaining_after_blocks = round(caixa - (blocks * block_cost), 2)
+
     return request.app.state.templates.TemplateResponse("payments/spend_prizes.html", {
         "request": request,
         "users": users,
         "caixa": caixa,
-        "total_prizes_2026": 0.0,  # Could fetch if needed
+        "total_prizes_2026": get_society_prizes_2026(db),
         "week_value": week_value,
+        "block_cost": block_cost,
+        "blocks": blocks,
+        "per_user_default": per_user_default,
+        "remaining_after_blocks": remaining_after_blocks,
     })
 
 

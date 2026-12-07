@@ -435,37 +435,21 @@ def spend_prizes_on_users(db: Session, payment_date=None, user_amounts=None) -> 
             "weeks_added": weeks_added,
         }
     
-    # Old behavior (fallback): distribute from prize pool, €1 per user
-    available = float(pool.available)
-    if available <= 0:
-        return {"distributed": 0.0, "remaining_caixa": float(pool.caixa), "users_paid": 0, "weeks_added": 0}
-    
-    # Active, non-admin users
+    # Fallback when user_amounts is None: distribute whole blocks of
+    # (n_users * week_value) from caixa (e.g. 5€ blocks = 1€ per user).
+    available_caixa = float(pool.caixa)
     users = db.query(User).filter(User.is_admin == False, User.is_active == True).all()
-    if not users:
-        return {"distributed": 0.0, "remaining_caixa": float(pool.caixa), "users_paid": 0, "weeks_added": 0}
-    
-    n_users = len(users)
-    per_user = int(available) // n_users  # whole euros per user
-    if per_user < 1:
-        users_paid = int(available)
-        per_user = 1
-    else:
-        users_paid = n_users
-    
-    distributed = 0.0
-    for u in users[:users_paid]:
-        create_payment(db, u.id, None, float(per_user), payment_date,
-                       "Prémio distribuído (gastar prémios)")
-        distributed += float(per_user)
-    
-    pool.available = available - distributed
-    db.commit()
-    db.refresh(pool)
-    
-    return {
-        "distributed": round(distributed, 2),
-        "remaining_caixa": round(float(pool.caixa), 2),
-        "users_paid": users_paid,
-        "weeks_added": 0,
-    }
+    if not users or available_caixa <= 0:
+        return {"distributed": 0.0, "remaining_caixa": round(available_caixa, 2), "users_paid": 0, "weeks_added": 0}
+
+    block_cost = len(users) * float(week_value)
+    blocks = int(available_caixa // block_cost) if block_cost > 0 else 0
+    if blocks <= 0:
+        return {"distributed": 0.0, "remaining_caixa": round(available_caixa, 2), "users_paid": 0, "weeks_added": 0}
+
+    per_user = round(blocks * float(week_value), 2)
+    return spend_prizes_on_users(
+        db,
+        payment_date=payment_date,
+        user_amounts={u.id: per_user for u in users},
+    )

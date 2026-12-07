@@ -3,7 +3,7 @@ from fastapi import APIRouter, Request, Form, Depends, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from database import get_db
-from services.draw_service import get_draws, get_draw_by_id, get_distinct_years, get_distinct_months
+from services.draw_service import get_draws, get_draw_by_id, get_draw_count, get_distinct_years, get_distinct_months
 from services.key_checker import check_key_against_draw, determine_prize
 from services.my_keys_service import get_society_key_results, get_society_key, check_all_my_keys_against_draw, check_society_key_against_draw
 from services.auth_service import require_auth, require_admin
@@ -59,10 +59,15 @@ async def list_draws(
     week: int = Query(None),
     month: int = Query(None),
     year: int = Query(None),
+    page: int = Query(1, ge=1),
     imported: str = Query(None),
     db: Session = Depends(get_db),
 ):
-    draws = get_draws(db, week=week, month=month, year=year)
+    per_page = 50
+    total_draws = get_draw_count(db, week=week, month=month, year=year) or 0
+    total_pages = max(1, (total_draws + per_page - 1) // per_page)
+    page = min(page, total_pages)
+    draws = get_draws(db, week=week, month=month, year=year, page=page, per_page=per_page)
     years = get_distinct_years(db)
     months = get_distinct_months(db, year=year) if year else []
 
@@ -92,6 +97,9 @@ async def list_draws(
         "draw_results": draw_results,
         "my_keys_list": my_keys_list,
         "imported": imported,
+        "page": page,
+        "total_pages": total_pages,
+        "total_draws": total_draws,
     })
 
 

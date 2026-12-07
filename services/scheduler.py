@@ -16,6 +16,16 @@ logger = logging.getLogger(__name__)
 scheduler = BackgroundScheduler()
 
 
+def _add_draw_prize_to_caixa(db, draw_id: int, draw_date: date) -> None:
+    """Check society key against a newly imported draw and add any real prize won to caixa."""
+    results = check_society_key_against_draw(db, draw_id)
+    won_amount = round(sum(r.get("prize", 0.0) for r in results if r.get("prize", 0.0) > 0), 2)
+    if won_amount > 0:
+        from services.payment_service import add_to_caixa
+        add_to_caixa(db, won_amount)
+        logger.info(f"  + caixa: added {won_amount:.2f}€ for draw {draw_date}")
+
+
 def import_recent_draws():
     """Import draws from the last 6 months (and fill any gaps up to today).
     Runs on startup.
@@ -50,11 +60,7 @@ def import_recent_draws():
                     )
                     added += 1
                     # Check society key against the new draw only (no double-counting)
-                    results = check_society_key_against_draw(db, new_draw.id)
-                    if any(r.get("prize", 0) > 0 for r in results):
-                        from services.payment_service import add_to_caixa
-                        add_to_caixa(db, 0.26)
-                        logger.info(f"  + caixa: added 0.26€ for draw {draw_date} (prize won)")
+                    _add_draw_prize_to_caixa(db, new_draw.id, draw_date)
             logger.info(f"Import complete: {added} new draws added.")
         finally:
             db.close()
@@ -103,11 +109,7 @@ def update_draws():
                         prizes=prizes,
                     )
                     logger.info(f"New draw added for {draw_date}")
-                    results = check_society_key_against_draw(db, new_draw.id)
-                    if any(r.get("prize", 0) > 0 for r in results):
-                        from services.payment_service import add_to_caixa
-                        add_to_caixa(db, 0.26)
-                        logger.info(f"  + caixa: added 0.26€ for draw {draw_date} (prize won)")
+                    _add_draw_prize_to_caixa(db, new_draw.id, draw_date)
                 else:
                     logger.info(f"Draw for {draw_date} already exists, skipping.")
             finally:

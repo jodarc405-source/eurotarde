@@ -11,7 +11,8 @@
     <style>
         /* Landing page exclusive styles */
         .landing-body {
-            background: #0a0e1a;
+            background: #f7f9fc;
+            color: #0f172a;
             overflow-x: hidden;
         }
 
@@ -20,9 +21,9 @@
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
             background:
-                radial-gradient(ellipse 70% 50% at 20% 20%, rgba(99,102,241,0.15) 0%, transparent 60%),
-                radial-gradient(ellipse 50% 70% at 80% 80%, rgba(245,158,11,0.1) 0%, transparent 60%),
-                radial-gradient(ellipse 60% 40% at 50% 50%, rgba(6,182,212,0.06) 0%, transparent 70%);
+                radial-gradient(ellipse 70% 50% at 20% 20%, rgba(37, 99, 235, 0.08) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 70% at 80% 80%, rgba(245, 158, 11, 0.08) 0%, transparent 60%),
+                radial-gradient(ellipse 60% 40% at 50% 50%, rgba(2, 132, 199, 0.04) 0%, transparent 70%);
             pointer-events: none;
             z-index: 0;
         }
@@ -71,14 +72,11 @@
             letter-spacing: -0.04em;
             line-height: 1.1;
             margin-bottom: 1rem;
-            background: linear-gradient(135deg, #f1f5f9 0%, #94a3b8 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
+            color: #0f172a;
         }
 
         .hero h1 .gold {
-            background: linear-gradient(135deg, #fbbf24, #f59e0b, #d97706);
+            background: linear-gradient(135deg, #f59e0b, #d97706);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
@@ -86,7 +84,7 @@
 
         .hero-subtitle {
             font-size: 1.15rem;
-            color: var(--text-muted);
+            color: #475569;
             margin-bottom: 2.5rem;
             line-height: 1.7;
         }
@@ -173,19 +171,19 @@
         }
 
         .feature-card {
-            background: rgba(30, 41, 59, 0.5);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255,255,255,0.06);
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
             border-radius: 16px;
             padding: 2rem;
             text-align: center;
-            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+            transition: all 0.25s ease;
         }
 
         .feature-card:hover {
-            transform: translateY(-6px);
-            border-color: rgba(99,102,241,0.3);
-            box-shadow: 0 12px 40px rgba(0,0,0,0.3), 0 0 20px rgba(99,102,241,0.15);
+            transform: translateY(-4px);
+            border-color: rgba(37, 99, 235, 0.25);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.09);
         }
 
         .feature-icon {

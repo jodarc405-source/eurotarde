@@ -30,9 +30,9 @@
             <div class="col-12">
                 <small class="text-muted">
                     <i class="fas fa-info-circle me-1"></i>
-                    <strong>Sugestão:</strong> {{ '{:,.2f}'.format(caixa / users|length) }}€ por utilizador 
-                    ({{ users|length }} utilizadores ativos). 
-                    O valor introduzido será subtraído da Caixa.
+                    <strong>Blocos disponíveis ({{ '{:,.2f}'.format(block_cost) }}€ cada = {{ '{:,.2f}'.format(week_value) }}€ por cada um dos {{ users|length }} utilizadores):</strong>
+                    {{ blocks }} bloco(s) &rarr; {{ '{:,.2f}'.format(per_user_default) }}€ por utilizador.
+                    Restará <strong>{{ '{:,.2f}'.format(remaining_after_blocks) }}€</strong> na Caixa.
                 </small>
             </div>
         </div>
@@ -73,7 +73,7 @@
                                        class="form-control form-control-sm amount-input"
                                        step="0.01" 
                                        min="0" 
-                                       value="{{ '{:,.2f}'.format(caixa / users|length) if loop.first else '0' }}"
+                                       value="{{ '{:.2f}'.format(per_user_default) }}"
                                        {% if user.is_admin %}disabled{% endif %}
                                        data-week-value="{{ week_value }}">
                             </td>
